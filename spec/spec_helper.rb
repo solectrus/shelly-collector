@@ -1,5 +1,11 @@
 require 'simplecov'
-SimpleCov.start
+SimpleCov.start do
+  # Include files that no spec loads
+  cover 'lib/**/*.rb'
+
+  # Only in CI, because a single spec file never covers everything
+  minimum_coverage 100 if ENV['CI']
+end
 
 require 'bundler/setup'
 Bundler.require
