@@ -22,6 +22,10 @@ class ShellyPull
     records
   end
 
+  def unreachable_reason
+    config.adapter.unreachable_reason
+  end
+
   private
 
   def fetch_records

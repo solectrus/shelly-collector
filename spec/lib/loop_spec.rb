@@ -101,6 +101,48 @@ describe Loop do
       expect(restored.map(&:time)).to contain_exactly(1_700_000_001, 1_700_000_002)
     end
 
+    context 'when no Shelly device responds' do
+      let(:loop) { described_class.new(config:, max_count: nil, max_wait: 1, max_unreachable: 10) }
+
+      before do
+        allow(loop).to receive(:sleep)
+        allow(config.adapter).to receive(:solectrus_records).and_return([])
+        allow(FluxWriter).to receive(:new).and_return(UnavailableFluxWriter.new)
+      end
+
+      context 'when the devices stay unreachable' do
+        before do
+          allow(config.adapter).to receive(:unreachable_reason).and_return('connection refused')
+          allow(loop).to receive(:monotonic_time).and_return(0, 5, 10)
+
+          BufferStore.new(logger:).save([SolectrusRecord.new(id: 42, time: 1_700_000_000, payload: { power: 500 })])
+        end
+
+        it 'gives up after max_unreachable seconds and keeps the queued records' do
+          expect { loop.start }.to raise_error(Loop::ShellyUnreachable)
+
+          expect(config.adapter).to have_received(:solectrus_records).exactly(3).times
+          expect(logger.error_messages).to include(/No Shelly device reachable for 10 seconds \(connection refused\) - exiting/)
+          expect(BufferStore.new(logger:).load.map(&:id)).to eq([42])
+        end
+      end
+
+      context 'when a device responds in between' do
+        before do
+          allow(config.adapter).to receive(:unreachable_reason).and_return('connection refused', nil, 'connection refused')
+
+          # Without the reset by the response, the failure at 20 would end it
+          allow(loop).to receive(:monotonic_time).and_return(0, 20, 25, 30)
+        end
+
+        it 'counts the time from the first failure after the response' do
+          expect { loop.start }.to raise_error(Loop::ShellyUnreachable)
+
+          expect(config.adapter).to have_received(:solectrus_records).exactly(5).times
+        end
+      end
+    end
+
     it 'handles errors' do
       VCR.turned_off do
         stub_request(:get, %r{localhost:8086/ping}).to_return(status: 204)

@@ -26,4 +26,9 @@ config.logger = logger
 logger.info "Using Ruby #{RUBY_VERSION} on platform #{RUBY_PLATFORM}"
 config.log_config
 
-Loop.start(config:)
+begin
+  Loop.start(config:)
+rescue Loop::ShellyUnreachable
+  # Already logged. The exit code tells Docker that the collector failed.
+  exit 1
+end

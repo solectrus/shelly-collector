@@ -17,7 +17,7 @@ class ShellyLocalAdapter
 
   TIMEOUT = 10
 
-  DeviceError = Data.define(:host, :message)
+  DeviceError = Data.define(:host, :message, :unauthorized)
 
   def initialize(config:)
     @config = config
@@ -49,6 +49,16 @@ class ShellyLocalAdapter
     solectrus_records(id).first
   end
 
+  # Why the last request reached none of the devices, or nil if one device
+  # answered. A device that refuses the password answers as well, because a
+  # restart of the collector cannot fix a wrong password.
+  def unreachable_reason
+    errors = @last_errors.to_a
+    return if @last_records.to_a.any? || errors.empty? || errors.any?(&:unauthorized)
+
+    errors.map { |e| "#{e.host}: #{e.message}" }.join(', ')
+  end
+
   private
 
   def fetch_all_devices(id)
@@ -66,17 +76,15 @@ class ShellyLocalAdapter
     parser = ShellyResponseParser.new(response.body, invert_power: device_config.invert_power)
     parser.solectrus_record(id:, response_duration: duration, measurement: device_config.measurement)
   rescue StandardError => e
-    DeviceError.new(host: device_config.host, message: e.to_s)
+    DeviceError.new(host: device_config.host, message: e.to_s, unauthorized: e.is_a?(Faraday::UnauthorizedError))
   end
 
   def fetch_response(device_config)
     connection = connection_for(device_config)
     path = path_for(device_config, connection)
     response = connection.get(path)
-    unless response.success?
-      hint = response.status == 401 ? ' (password missing or wrong?)' : ''
-      raise StandardError, "HTTP #{response.status}#{hint}"
-    end
+    raise Faraday::UnauthorizedError, 'HTTP 401 (password missing or wrong?)' if response.status == 401
+    raise StandardError, "HTTP #{response.status}" unless response.success?
 
     response
   end
@@ -124,11 +132,11 @@ class ShellyLocalAdapter
     end
   end
 
+  # Errors of the connection or of the password reach the caller as they are,
+  # because they would fail on the other path as well
   def can_connect_to?(connection, path)
     result = connection.get(path)
     result.success? || result.status == 401
-  rescue StandardError
-    false
   end
 
   def log_device_results(id, records, widths, skipped_measurements)

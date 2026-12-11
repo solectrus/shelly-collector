@@ -8,17 +8,21 @@ class Loop
 
   def_delegators :config, :logger
 
-  def self.start(config:, max_count: nil, max_wait: 6, &)
-    new(config:, max_count:, max_wait:, &).start
+  # Raised when no Shelly device was reachable for max_unreachable seconds
+  class ShellyUnreachable < StandardError; end
+
+  def self.start(config:, max_count: nil, max_wait: 6, max_unreachable: 600, &)
+    new(config:, max_count:, max_wait:, max_unreachable:, &).start
   end
 
-  def initialize(config:, max_count:, max_wait:)
+  def initialize(config:, max_count:, max_wait:, max_unreachable:)
     @config = config
     @max_count = max_count
     @max_wait = max_wait
+    @max_unreachable = max_unreachable
   end
 
-  attr_reader :config, :max_count, :max_wait
+  attr_reader :config, :max_count, :max_wait, :max_unreachable
   attr_accessor :queue
 
   def start
@@ -31,7 +35,15 @@ class Loop
     # Records are buffered in the queue and pushed as soon as InfluxDB is available.
     wait_for_influx(max_wait)
 
-    pull_thread = Thread.new { pull_loop }
+    pull_thread =
+      Thread.new do
+        # start joins this thread and handles what it raises, so the default
+        # report on stderr would only repeat the log. The flag has to be set
+        # from inside, because the thread can raise before a caller reaches it.
+        Thread.current.report_on_exception = false
+
+        pull_loop
+      end
     push_thread = Thread.new { push_loop }
 
     # Wait for the pull thread to finish (will happen if max_count is set)
@@ -44,6 +56,10 @@ class Loop
     push_thread.join
   rescue SystemExit, SignalException # SignalException covers SIGTERM (docker stop) and SIGINT
     shutdown(pull_thread, push_thread)
+  rescue ShellyUnreachable
+    # Keep the records for the next start, then tell the caller to exit
+    shutdown(pull_thread, push_thread)
+    raise
   end
 
   private
@@ -56,11 +72,35 @@ class Loop
   def pull_loop
     loop do
       shelly_pull.next
+      check_reachable
 
       break if max_count && shelly_pull.count >= max_count
 
       sleep config.shelly_interval
     end
+  end
+
+  # The time counts from the first failure after the last success, so an
+  # outage ends the collector only once it lasts max_unreachable seconds
+  def check_reachable
+    reason = shelly_pull.unreachable_reason
+    unless reason
+      @unreachable_since = nil
+      return
+    end
+
+    now = monotonic_time
+    @unreachable_since ||= now
+    return if now - @unreachable_since < max_unreachable
+
+    logger.error "No Shelly device reachable for #{max_unreachable} seconds (#{reason}) - " \
+                 'exiting, so Docker can restart the container'
+    raise ShellyUnreachable
+  end
+
+  # Not affected by a change of the system clock, unlike Time.now
+  def monotonic_time
+    Process.clock_gettime(Process::CLOCK_MONOTONIC)
   end
 
   def wait_for_influx(max_wait)

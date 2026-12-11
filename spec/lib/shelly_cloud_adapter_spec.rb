@@ -226,6 +226,15 @@ describe ShellyCloudAdapter do
         expect(records[0].measurement).to eq('meter_b')
         expect(logger.warn_messages).to include(/device_aaa is offline/)
       end
+
+      it 'is reachable when all devices are offline' do
+        all_offline = batch_response.map { |device| device.merge('online' => 0) }
+        stub_request(:post, 'https://shelly-42-eu.shelly.cloud/v2/devices/api/get?auth_key=abcsecret')
+          .to_return(status: 200, body: all_offline.to_json, headers: { 'Content-Type' => 'application/json' })
+
+        expect(adapter.solectrus_records).to eq([])
+        expect(adapter.unreachable_reason).to be_nil
+      end
     end
 
     describe 'stale device handling' do
@@ -245,13 +254,23 @@ describe ShellyCloudAdapter do
     end
 
     describe 'error handling' do
-      it 'returns empty array on error' do
+      it 'returns empty array on error and is unreachable' do
         stub_request(:post, 'https://shelly-42-eu.shelly.cloud/v2/devices/api/get?auth_key=abcsecret')
           .to_raise(StandardError.new('connection failed'))
 
         records = adapter.solectrus_records
         expect(records).to eq([])
         expect(logger.error_messages).to include(/Error getting data from Shelly Cloud/)
+        expect(adapter.unreachable_reason).to eq('connection failed')
+      end
+
+      it 'is reachable with a wrong auth key, because a restart cannot fix it' do
+        stub_request(:post, 'https://shelly-42-eu.shelly.cloud/v2/devices/api/get?auth_key=abcsecret')
+          .to_return(status: 401)
+
+        expect(adapter.solectrus_records).to eq([])
+        expect(logger.error_messages).to include(/auth key missing or wrong/)
+        expect(adapter.unreachable_reason).to be_nil
       end
     end
   end

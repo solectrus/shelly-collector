@@ -27,6 +27,11 @@ class ShellyCloudAdapter
 
   attr_reader :config
 
+  # Why the last request to the Shelly Cloud failed, or nil. A device that
+  # is offline or stale does not count, and neither does a wrong auth key:
+  # a restart of the collector cannot fix them.
+  attr_reader :unreachable_reason
+
   def connection
     @connection ||= Faraday.new(url: config.shelly_cloud_server) do |f|
       f.adapter Faraday.default_adapter
@@ -36,9 +41,11 @@ class ShellyCloudAdapter
 
   def solectrus_records(id = 1)
     logger.info ''
+    @unreachable_reason = nil
     @last_records = config.multi_device? ? fetch_multi(id) : fetch_single(id)
   rescue StandardError => e
     logger.error failure_message(e)
+    @unreachable_reason = e.to_s unless e.is_a?(Faraday::UnauthorizedError)
     @last_records = []
   end
 
@@ -174,12 +181,14 @@ class ShellyCloudAdapter
 
   def handle_error_response(response)
     case response.status
+    when 401
+      raise Faraday::UnauthorizedError, 'HTTP 401 (auth key missing or wrong?)'
     when 429
       wait_time = rand(10..30)
       logger.warn "Rate limit hit (429), waiting #{wait_time} seconds before retry..."
       sleep(wait_time)
     else
-      raise StandardError, response.status
+      raise StandardError, "HTTP #{response.status}"
     end
   end
 

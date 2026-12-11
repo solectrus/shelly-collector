@@ -87,6 +87,17 @@ SHELLY_DEVICE_ID=id1,id2
 INFLUX_MEASUREMENT=meter1,meter2
 ```
 
+## Restart after a lost connection
+
+If no Shelly device is reachable for 10 minutes, the collector stops with exit code 1. A restart of the container can repair errors that a retry cannot, for example a host name that the container no longer resolves. Before it stops, the collector writes the last error to the log and saves its queue for the next start.
+
+Only failed requests count. If at least one device responds, the collector continues. The following errors do not stop the collector, because a restart cannot repair them:
+
+- A device or the Shelly Cloud refuses the password or the auth key.
+- With the Shelly Cloud, a device is offline or sends old data.
+
+The collector does not start again by itself. Run the container with a restart policy, for example `restart: unless-stopped` as in `compose.yml`. If the devices are still unreachable after the restart, the collector stops again after 10 minutes.
+
 ## License
 
 Copyright (c) 2024-2026 Georg Ledermann, released under the MIT License

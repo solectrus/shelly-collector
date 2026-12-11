@@ -320,6 +320,12 @@ describe ShellyLocalAdapter do
         expect(records[0].measurement).to eq('meter_b')
       end
 
+      it 'is reachable while one device responds' do
+        adapter.solectrus_records
+
+        expect(adapter.unreachable_reason).to be_nil
+      end
+
       it 'logs error for failed device' do
         adapter.solectrus_records
         adapter.log_batch_results(1)
@@ -340,6 +346,58 @@ describe ShellyLocalAdapter do
       it 'returns empty array when all devices fail' do
         records = adapter.solectrus_records
         expect(records).to eq([])
+      end
+
+      it 'is unreachable' do
+        adapter.solectrus_records
+
+        expect(adapter.unreachable_reason).to eq('192.168.1.10: timeout, 192.168.1.20: timeout')
+      end
+    end
+
+    describe 'wrong password' do
+      before do
+        stub_request(:get, 'http://192.168.1.10/status').to_return(status: 401)
+        stub_request(:get, 'http://192.168.1.20/status').to_raise(StandardError.new('timeout'))
+        stub_request(:get, 'http://192.168.1.20/rpc/Shelly.GetStatus').to_raise(StandardError.new('timeout'))
+      end
+
+      it 'logs the hint' do
+        adapter.solectrus_records
+        adapter.log_batch_results(1)
+
+        expect(logger.error_messages).to include(/192.168.1.10.*password missing or wrong/)
+      end
+
+      it 'is not unreachable, because a restart cannot fix the password' do
+        adapter.solectrus_records
+
+        expect(adapter.unreachable_reason).to be_nil
+      end
+
+      context 'when a password is set' do
+        let(:config) do
+          Config.new(
+            shelly_host: '192.168.1.10,192.168.1.20',
+            shelly_password: 'wrong',
+            influx_host: 'localhost',
+            influx_token: 'my-token',
+            influx_org: 'my-org',
+            influx_bucket: 'my-bucket',
+            influx_measurement: 'meter_a,meter_b',
+          )
+        end
+
+        before do
+          stub_request(:get, 'http://192.168.1.10/status')
+            .to_return(status: 401, headers: { 'WWW-Authenticate' => 'Basic realm="shelly"' })
+        end
+
+        it 'is not unreachable when the device refuses it' do
+          adapter.solectrus_records
+
+          expect(adapter.unreachable_reason).to be_nil
+        end
       end
     end
   end
