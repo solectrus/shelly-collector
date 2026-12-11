@@ -21,6 +21,24 @@ describe FluxWriter do
   let(:power_data_type) { 'Float' }
   let(:flux_writer) { described_class.new(config) }
 
+  describe '#ready?' do
+    let(:config) do
+      instance_double(Config, influx_url: 'http://localhost:8086', influx_token: 'token')
+    end
+
+    it 'is true if InfluxDB responds to ping' do
+      stub_request(:get, 'http://localhost:8086/ping').to_return(status: 204)
+
+      expect(VCR.turned_off { flux_writer.ready? }).to be(true)
+    end
+
+    it 'is false if InfluxDB cannot be reached' do
+      stub_request(:get, 'http://localhost:8086/ping').to_raise(Faraday::ConnectionFailed.new('refused'))
+
+      expect(VCR.turned_off { flux_writer.ready? }).to be(false)
+    end
+  end
+
   describe '#push' do
     let(:config) do
       cfg = instance_double(

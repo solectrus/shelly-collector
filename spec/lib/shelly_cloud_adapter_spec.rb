@@ -58,7 +58,27 @@ describe ShellyCloudAdapter do
       end
     end
 
-    describe 'offline device handling' do
+    describe '#log_batch_results', vcr: 'shelly-cloud' do
+      before do
+        allow(Time).to receive(:now).and_return(Time.at(1_781_084_540))
+        adapter.solectrus_records
+      end
+
+      it 'logs the record' do
+        adapter.log_batch_results(1)
+
+        expect(logger.success_messages).to include(/^#1 - /)
+      end
+
+      it 'annotates a skipped record' do
+        adapter.log_batch_results(1, skipped_measurements: [config.device_configs.first.measurement])
+
+        expect(logger.info_messages).to include(/^#1 - .*\[skipped\]$/)
+        expect(logger.success_messages).to be_empty
+      end
+    end
+
+    context 'with mocked API' do
       around do |example|
         VCR.turned_off { example.run }
       end
@@ -76,20 +96,29 @@ describe ShellyCloudAdapter do
         )
       end
 
-      before do
+      let(:status_request) do
         stub_request(:get, 'https://shelly-42-eu.shelly.cloud/device/status')
           .with(query: { 'id' => '1234567890', 'auth_key' => 'abcsecret' })
-          .to_return(
-            status: 200,
-            body: { isok: true, data: { online: false, device_status: {} } }.to_json,
-            headers: { 'Content-Type' => 'application/json' },
-          )
       end
 
       it 'skips the offline device' do
+        status_request.to_return(
+          status: 200,
+          body: { isok: true, data: { online: false, device_status: {} } }.to_json,
+          headers: { 'Content-Type' => 'application/json' },
+        )
+
         records = adapter.solectrus_records
         expect(records).to be_empty
         expect(logger.warn_messages).to include(/1234567890 is offline/)
+      end
+
+      it 'is unreachable on a server error' do
+        status_request.to_return(status: 500)
+
+        expect(adapter.solectrus_records).to eq([])
+        expect(logger.error_messages).to include('Error getting data from Shelly Cloud: HTTP 500')
+        expect(adapter.unreachable_reason).to eq('HTTP 500')
       end
     end
   end
@@ -237,6 +266,19 @@ describe ShellyCloudAdapter do
       end
     end
 
+    describe 'missing device handling' do
+      before do
+        stub_request(:post, 'https://shelly-42-eu.shelly.cloud/v2/devices/api/get?auth_key=abcsecret')
+          .to_return(status: 200, body: [batch_response[1]].to_json, headers: { 'Content-Type' => 'application/json' })
+      end
+
+      it 'skips devices missing in the response' do
+        records = adapter.solectrus_records
+        expect(records.map(&:measurement)).to eq(['meter_b'])
+        expect(logger.warn_messages).to include('Device device_aaa not found in batch response')
+      end
+    end
+
     describe 'stale device handling' do
       before do
         stub_request(:post, 'https://shelly-42-eu.shelly.cloud/v2/devices/api/get?auth_key=abcsecret')
@@ -262,6 +304,27 @@ describe ShellyCloudAdapter do
         expect(records).to eq([])
         expect(logger.error_messages).to include(/Error getting data from Shelly Cloud/)
         expect(adapter.unreachable_reason).to eq('connection failed')
+      end
+
+      it 'retries after a rate limit' do
+        stub_request(:post, 'https://shelly-42-eu.shelly.cloud/v2/devices/api/get?auth_key=abcsecret')
+          .to_return(
+            { status: 429 },
+            { status: 200, body: batch_response.to_json, headers: { 'Content-Type' => 'application/json' } },
+          )
+        allow(adapter).to receive(:sleep) # rubocop:disable RSpec/SubjectStub
+
+        expect(adapter.solectrus_records.size).to eq(2)
+        expect(adapter).to have_received(:sleep).with(be_between(10, 30)).once # rubocop:disable RSpec/SubjectStub
+        expect(logger.warn_messages).to include(/Rate limit hit \(429\)/)
+      end
+
+      it 'is unreachable on a server error' do
+        stub_request(:post, 'https://shelly-42-eu.shelly.cloud/v2/devices/api/get?auth_key=abcsecret')
+          .to_return(status: 503)
+
+        expect(adapter.solectrus_records).to eq([])
+        expect(adapter.unreachable_reason).to eq('HTTP 503')
       end
 
       it 'is reachable with a wrong auth key, because a restart cannot fix it' do

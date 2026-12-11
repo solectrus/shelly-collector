@@ -71,6 +71,13 @@ describe BufferStore do
       expect(store.load).to eq([])
     end
 
+    it 'logs an error if the file cannot be read' do
+      FileUtils.mkdir_p(path)
+
+      expect(store.load).to eq([])
+      expect(logger.error_messages).to include(/Could not restore buffered records/)
+    end
+
     it 'skips invalid lines' do
       store.save(records)
       File.write(path, "invalid\n{\"id\":3}\n", mode: 'a')

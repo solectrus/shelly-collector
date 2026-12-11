@@ -155,6 +155,25 @@ describe Loop do
     end
   end
 
+  describe '#close_queue' do
+    let(:loop) { described_class.new(config:, max_count: nil, max_wait: 1, max_unreachable: 10) }
+
+    before do
+      loop.queue = Queue.new
+      loop.queue << :record
+
+      # The push thread empties the queue while the loop waits
+      allow(loop).to receive(:sleep) { loop.queue.pop }
+    end
+
+    it 'waits until all records are pushed' do
+      loop.send(:close_queue)
+
+      expect(logger.info_messages).to include('Waiting for 1 records to be pushed to InfluxDB')
+      expect(loop.queue).to be_closed
+    end
+  end
+
   # Docker sends SIGTERM to the process, so Ruby raises it in the main thread
   def send_sigterm
     Thread.main.raise(SignalException, 'TERM')

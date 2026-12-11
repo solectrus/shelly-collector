@@ -8,7 +8,20 @@ describe StdoutLogger do
   describe '#info' do
     subject(:info) { logger.info(message) }
 
-    it { expect { info }.to output(/#{message}/).to_stdout }
+    it { expect { info }.to output("#{message}\n").to_stdout }
+
+    context 'without newline' do
+      subject(:info) { logger.info(message, newline: false) }
+
+      it { expect { info }.to output(message).to_stdout }
+    end
+  end
+
+  describe '#success' do
+    subject(:success) { logger.success(message) }
+
+    it { expect { success }.to output(/#{message}/).to_stdout }
+    it { expect { success }.to output(/\e\[32m/).to_stdout }
   end
 
   describe '#warn' do

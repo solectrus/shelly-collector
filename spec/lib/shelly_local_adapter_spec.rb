@@ -36,6 +36,20 @@ describe ShellyLocalAdapter do
           expect(solectrus_record.time).to be > 1_700_000_000
         end
 
+        it 'logs the record' do
+          solectrus_record
+          adapter.log_batch_results(1)
+
+          expect(logger.success_messages).to include(/^#1 - /)
+        end
+
+        it 'annotates a skipped record' do
+          adapter.log_batch_results(1, skipped_measurements: [solectrus_record.measurement])
+
+          expect(logger.info_messages).to include(/^#1 - .*\[skipped\]$/)
+          expect(logger.success_messages).to be_empty
+        end
+
         it 'handles errors' do
           allow(Faraday::Adapter).to receive(:new).and_raise(StandardError)
 
@@ -332,6 +346,21 @@ describe ShellyLocalAdapter do
         output = logger.error_messages.join("\n")
         expect(output).to include('http://192.168.1.10')
         expect(output).to include('Error, ')
+      end
+    end
+
+    describe 'unknown device' do
+      before do
+        stub_request(:get, %r{http://192.168.1.(10|20)/status}).to_return(status: 404)
+        stub_request(:get, %r{http://192.168.1.(10|20)/rpc/Shelly.GetStatus}).to_return(status: 404)
+      end
+
+      it 'is unreachable, because no path works' do
+        adapter.solectrus_records
+
+        expect(adapter.unreachable_reason).to include(
+          '192.168.1.10: Device at 192.168.1.10 does not respond to /status or /rpc/Shelly.GetStatus',
+        )
       end
     end
 
