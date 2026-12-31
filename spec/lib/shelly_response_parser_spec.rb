@@ -202,6 +202,37 @@ describe ShellyResponseParser do
       end
     end
 
+    context 'when a Gen1 status carries _updated and a lagging unixtime' do
+      let(:status) do
+        {
+          '_updated' => '2026-12-31 16:49:03',
+          'unixtime' => 1_798_710_008,
+          'meters' => [{ 'power' => 10.61 }],
+        }
+      end
+      let(:json) { status.to_json }
+
+      it 'prefers _updated, read as UTC' do
+        expect(solectrus_record.device_time).to eq(Time.utc(2026, 12, 31, 16, 49, 3).to_i)
+      end
+
+      context 'when nested in a V1 response' do
+        let(:json) { { 'data' => { 'device_status' => status } }.to_json }
+
+        it 'prefers _updated, read as UTC' do
+          expect(solectrus_record.device_time).to eq(Time.utc(2026, 12, 31, 16, 49, 3).to_i)
+        end
+      end
+
+      context 'when _updated is not a time' do
+        let(:json) { status.merge('_updated' => 'unknown').to_json }
+
+        it 'falls back to unixtime' do
+          expect(solectrus_record.device_time).to eq(1_798_710_008)
+        end
+      end
+    end
+
     context 'when only sys.unixtime is present' do
       let(:json) do
         { 'sys' => { 'unixtime' => 1_780_894_706 }, 'switch:0' => { 'apower' => 10.0 } }.to_json

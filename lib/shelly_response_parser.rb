@@ -1,4 +1,5 @@
 require 'solectrus_record'
+require 'time'
 
 class ShellyResponseParser
   def initialize(json, invert_power: false)
@@ -45,6 +46,7 @@ class ShellyResponseParser
   def device_time
     [
       cloud_timestamp,
+      cloud_updated_at,
       data['unixtime'],
       data.dig('sys', 'unixtime'),
       device_status&.dig('sys', 'unixtime'),
@@ -58,6 +60,16 @@ class ShellyResponseParser
   # so V1 (device_status.ts) and V2 (root ts) use the same, freshest source.
   def cloud_timestamp
     data['ts'] || device_status&.[]('ts')
+  end
+
+  # Gen1 devices have no `ts`. Their `unixtime` only changes on a full status
+  # update and can lag for hours, while the cloud keeps `_updated` current on
+  # every report. It is a UTC time without a zone, e.g. "2026-12-31 16:49:03".
+  def cloud_updated_at
+    updated = data['_updated'] || device_status&.[]('_updated')
+    Time.parse("#{updated} UTC") if updated
+  rescue ArgumentError
+    nil
   end
 
   def temp

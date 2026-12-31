@@ -293,6 +293,24 @@ describe ShellyCloudAdapter do
         expect(records).to be_empty
         expect(logger.warn_messages).to include(/data is stale/)
       end
+
+      context 'when the cloud updated a Gen1 device recently' do
+        let(:batch_response) do
+          updated = Time.at(1_770_264_642 + 3600 - 10).utc.strftime('%F %T')
+
+          super().tap do |devices|
+            devices[1]['status'] = {
+              '_updated' => updated,
+              'unixtime' => 1_770_264_642,
+              'meters' => [{ 'power' => 10.61 }],
+            }
+          end
+        end
+
+        it 'keeps the device although its unixtime is old' do
+          expect(adapter.solectrus_records.map(&:power)).to eq([10.61])
+        end
+      end
     end
 
     describe 'error handling' do
