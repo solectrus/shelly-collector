@@ -7,18 +7,31 @@
 
 Collects electricity consumption data from Shelly energy meters and transfers it to InfluxDB 2
 
-Tested with these Shelly devices:
+## Supported devices
 
-- Shelly Pro 3EM
-- Shelly Pro EM-50
-- Shelly Pro 1PM
-- Shelly Pro 4PM
-- Shelly 3EM
-- Shelly Plus Plug S
-- Shelly PM Mini Gen3
-- Shelly Plug S (Gen3)
-- Shelly Plug 2
-- Shelly EM
+The collector supports Shelly devices of all generations that measure power. It was tested with these devices:
+
+| Generation | Devices |
+| --- | --- |
+| Gen1 | Shelly EM, Shelly 3EM, Shelly Plug S, Shelly Plug E |
+| Gen2 | Shelly Plus Plug S, Shelly Pro 1PM, Shelly Pro 4PM, Shelly Pro EM-50, Shelly Pro 3EM, Shelly Pro 3EM 3CT63 |
+| Gen3 | Shelly Plug S Gen3, Shelly PM Mini Gen3, Shelly 1PM Mini Gen3 |
+
+Gen4 devices use the same interface as Gen2 and Gen3, so they will probably work, but they were not tested.
+
+The Shelly Pro 3EM can measure three phases together (profile `triphase`) or three separate channels (profile `monophase`). The collector supports both profiles.
+
+The collector also reads the temperature of sensors such as the Shelly H&T Gen3 and the Shelly BLU H&T. Use the Shelly Cloud for these sensors, because local access is usually not possible.
+
+The collector does not read the power of these devices:
+
+- Devices that control a roller shutter, for example a Shelly Plus 2PM with the profile `cover`
+- Dimmers and LED controllers of Gen2 and later
+- Devices without a power meter, for example the Shelly Plus 1
+
+If a device sends neither power nor temperature, the collector writes the message `No power or temperature found` to the log.
+
+## Data sources
 
 There are two ways to get the data from the Shelly devices: Via local access (HTTP) or via the Shelly Cloud API.
 
