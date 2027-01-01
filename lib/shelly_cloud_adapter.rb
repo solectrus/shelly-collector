@@ -14,6 +14,8 @@ class ShellyCloudAdapter
 
   BATCH_SIZE = 10
 
+  TIMEOUT = 10 # seconds
+
   # The Shelly Cloud reports a device as online while still serving the last
   # cached status. If that status is older than this, the device has stopped
   # reporting (lost connection): skip it instead of writing a stale value with
@@ -35,6 +37,8 @@ class ShellyCloudAdapter
   def connection
     @connection ||= Faraday.new(url: config.shelly_cloud_server) do |f|
       f.adapter Faraday.default_adapter
+      f.options.timeout = TIMEOUT
+      f.options.open_timeout = TIMEOUT
       f.request :timer
     end
   end

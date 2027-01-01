@@ -19,6 +19,10 @@ describe ShellyCloudAdapter do
       subject { adapter.connection }
 
       it { is_expected.to be_a(Faraday::Connection) }
+
+      it 'limits the time to wait' do
+        expect(adapter.connection.options).to have_attributes(open_timeout: 10, timeout: 10)
+      end
     end
 
     describe '#solectrus_record', vcr: 'shelly-cloud' do

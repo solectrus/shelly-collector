@@ -30,6 +30,7 @@ Keep every section, an empty one included.
 ## Improvements
 
 - With several local devices, a device that is switched off delays the other devices by 3 seconds at most. Before, it was up to 10 seconds in each interval.
+- If the Shelly Cloud does not answer, the collector tries again after 10 seconds. Before, it waited up to 60 seconds.
 
 ## Fixes
 
