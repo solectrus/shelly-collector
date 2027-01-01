@@ -165,26 +165,16 @@ describe ShellyResponseParser do
   end
 
   describe 'power inversion' do
-    let(:json) { read_json('shelly-plug-s-gen1') }
+    it 'inverts the channels and the total of the device' do
+      record = described_class.new(read_json('shelly-pro-3em'), invert_power: true).solectrus_record
 
-    context 'when invert_power is false' do
-      subject(:parser) { described_class.new(json, invert_power: false) }
-
-      it 'returns positive power value' do
-        expect(parser.solectrus_record.power).to be > 0
-      end
+      expect(record.to_hash).to eq(power: -17.092, power_a: -13.3, power_b: -5.0, power_c: 1.2, temp: 43.4)
     end
 
-    context 'when invert_power is true' do
-      subject(:parser) { described_class.new(json, invert_power: true) }
+    it 'inverts the channels and their sum' do
+      record = described_class.new(read_json('shelly-em'), invert_power: true).solectrus_record
 
-      it 'returns negative power value' do
-        original_power = described_class.new(json, invert_power: false).solectrus_record.power
-        inverted_power = parser.solectrus_record.power
-
-        expect(inverted_power).to eq(-original_power)
-        expect(inverted_power).to be < 0
-      end
+      expect(record.to_hash).to eq(power: -10.08, power_a: -3.63, power_b: -6.45)
     end
   end
 

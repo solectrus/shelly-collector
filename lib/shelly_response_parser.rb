@@ -78,15 +78,15 @@ class ShellyResponseParser
   end
 
   def power
-    raw = raw_power_value&.to_f
-    raw && invert_power ? -raw : raw
+    device_total || channels_total
   end
 
-  def raw_power_value
-    status['total_power'] ||
+  def device_total
+    signed(
+      status['total_power'] ||
       status.dig('pm1:0', 'apower') ||
-      status.dig('em:0', 'total_act_power') ||
-      channels_total
+      status.dig('em:0', 'total_act_power'),
+    )
   end
 
   # nil (not 0) if no channel has a power value
@@ -100,12 +100,18 @@ class ShellyResponseParser
   end
 
   def channel_power(letter, index)
-    (
+    signed(
       status.dig('emeters', index, 'power') ||
       status.dig('meters', index, 'power') ||
       status.dig('em:0', "#{letter}_act_power") ||
       status.dig("em1:#{index}", 'act_power') ||
-      status.dig("switch:#{index}", 'apower')
-    )&.to_f
+      status.dig("switch:#{index}", 'apower'),
+    )
+  end
+
+  def signed(value)
+    return unless value
+
+    invert_power ? -value.to_f : value.to_f
   end
 end

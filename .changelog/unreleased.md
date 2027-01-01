@@ -22,6 +22,7 @@ Keep every section, an empty one included.
 
 ## Before the update
 
+- If `SHELLY_INVERT_POWER` is active, it now also changes the sign of `power_a`, `power_b`, `power_c` and `power_d`. Before, it changed only `power`. If these fields are in use, make sure that their sign is correct after the update. Values that are already in InfluxDB stay the same.
 - If no Shelly device is reachable for 10 minutes, the collector now saves its queue and stops, so that Docker can start it again. This repairs errors that a retry cannot, for example a host name that the container no longer resolves. Make sure that the container has a restart policy, for example `restart: unless-stopped` as in `compose.yml` (solectrus/solectrus#6308)
 
 ## New features
