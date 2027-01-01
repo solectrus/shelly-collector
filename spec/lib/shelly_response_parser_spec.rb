@@ -6,182 +6,53 @@ describe ShellyResponseParser do
   describe '#solectrus_record' do
     subject(:solectrus_record) { parser.solectrus_record }
 
-    context 'when Shelly Plug S (Gen1)' do
-      let(:json) { read_json('shelly-plug-s-gen1') }
+    let(:json) { read_json('shelly-plug-s-gen1') }
 
-      it { is_expected.to be_a(SolectrusRecord) }
+    it { is_expected.to be_a(SolectrusRecord) }
 
-      it 'has an automatic id' do
-        expect(solectrus_record.id).to eq(1)
-      end
+    it 'has an automatic id' do
+      expect(solectrus_record.id).to eq(1)
+    end
 
-      it 'has power' do
-        expect(solectrus_record.power).to be > 0
-      end
+    it 'has a valid time' do
+      expect(solectrus_record.time).to be > 1_700_000_000
+    end
+  end
 
-      it 'has a valid time' do
-        expect(solectrus_record.time).to be > 1_700_000_000
+  describe 'power values' do
+    {
+      'shelly-3em' => { power: 41.47, power_a: 33.59, power_b: 5.22, power_c: 2.66 },
+      'shelly-em' => { power: 10.08, power_a: 3.63, power_b: 6.45 },
+      'shelly-plug-s-gen1' => { power: 99.28, power_a: 99.28 },
+      'shelly-plug-s-gen2' => { power: 0.0, power_a: 0.0, temp: 26.0 },
+      'shelly-plug-s-gen3' => { power: 0.0, power_a: 0.0, temp: 34.9 },
+      'shelly-pm-mini-gen3' => { power: 5.9 },
+      'shelly-pro-3em' => { power: 17.092, power_a: 13.3, power_b: 5.0, power_c: -1.2, temp: 43.4 },
+    }.each do |cassette, expected|
+      it "reads #{cassette} from the device" do
+        expect(payload(read_json(cassette))).to eq(expected)
       end
     end
 
-    context 'when Shelly Plug S (Gen2)' do
-      let(:json) { read_json('shelly-plug-s-gen2') }
-
-      it { is_expected.to be_a(SolectrusRecord) }
-
-      it 'has an automatic id' do
-        expect(solectrus_record.id).to eq(1)
-      end
-
-      it 'has power' do
-        expect(solectrus_record.power).to be_a(Numeric)
-      end
-
-      it 'has temp' do
-        expect(solectrus_record.temp).to be_a(Numeric)
-      end
-
-      it 'has a valid time' do
-        expect(solectrus_record.time).to be > 1_700_000_000
+    context 'when the cassette is a V1 cloud response' do
+      {
+        'shelly-cloud' => { power: 18.185, power_a: 13.2, power_b: 5.0, power_c: 0.0, temp: 46.0 },
+        'shelly-plug-2' => { power: 134.63, power_a: 134.63 },
+      }.each do |cassette, expected|
+        it "reads the V1 cloud response in #{cassette}" do
+          expect(payload(read_json(cassette))).to eq(expected)
+        end
       end
     end
 
-    context 'when Shelly Plug S (Gen3)' do
-      let(:json) { read_json('shelly-plug-s-gen3') }
+    it 'reads all four channels' do
+      json = (0..3).to_h { |i| ["switch:#{i}", { 'apower' => i + 1.0 }] }.to_json
 
-      it { is_expected.to be_a(SolectrusRecord) }
-
-      it 'has an automatic id' do
-        expect(solectrus_record.id).to eq(1)
-      end
-
-      it 'has power' do
-        expect(solectrus_record.power).to be >= 0
-      end
-
-      it 'has temp' do
-        expect(solectrus_record.temp).to be > 0
-      end
-
-      it 'has a valid time' do
-        expect(solectrus_record.time).to be > 1_700_000_000
-      end
+      expect(payload(json)).to eq(power: 10.0, power_a: 1.0, power_b: 2.0, power_c: 3.0, power_d: 4.0)
     end
 
-    context 'when Shelly Plug 2' do
-      let(:json) { read_json('shelly-plug-2') }
-
-      it { is_expected.to be_a(SolectrusRecord) }
-
-      it 'has an automatic id' do
-        expect(solectrus_record.id).to eq(1)
-      end
-
-      it 'has power' do
-        expect(solectrus_record.power).to be > 0
-      end
-
-      it 'has a valid time' do
-        expect(solectrus_record.time).to be > 1_700_000_000
-      end
-    end
-
-    context 'when Shelly Pro EM' do
-      let(:json) { read_json('shelly-em') }
-
-      it { is_expected.to be_a(SolectrusRecord) }
-
-      it 'has an automatic id' do
-        expect(solectrus_record.id).to eq(1)
-      end
-
-      it 'has power' do
-        expect(solectrus_record.power).to be > 0
-      end
-
-      it 'has a valid time' do
-        expect(solectrus_record.time).to be > 1_700_000_000
-      end
-    end
-
-    context 'when Shelly Pro 3EM (Gen2)' do
-      let(:json) { read_json('shelly-pro-3em') }
-
-      it { is_expected.to be_a(SolectrusRecord) }
-
-      it 'has an automatic id' do
-        expect(solectrus_record.id).to eq(1)
-      end
-
-      it 'has power' do
-        expect(solectrus_record.power).to be > 0
-      end
-
-      it 'has temp' do
-        expect(solectrus_record.temp).to be > 0
-      end
-
-      it 'has a valid time' do
-        expect(solectrus_record.time).to be > 1_700_000_000
-      end
-    end
-
-    context 'when Shelly PM Mini (Gen3)' do
-      let(:json) { read_json('shelly-pm-mini-gen3') }
-
-      it { is_expected.to be_a(SolectrusRecord) }
-
-      it 'has an automatic id' do
-        expect(solectrus_record.id).to eq(1)
-      end
-
-      it 'has power' do
-        expect(solectrus_record.power).to be > 0
-      end
-
-      it 'has a valid time' do
-        expect(solectrus_record.time).to be > 1_700_000_000
-      end
-    end
-
-    context 'when Shelly 3EM' do
-      let(:json) { read_json('shelly-3em') }
-
-      it { is_expected.to be_a(SolectrusRecord) }
-
-      it 'has an automatic id' do
-        expect(solectrus_record.id).to eq(1)
-      end
-
-      it 'has power' do
-        expect(solectrus_record.power).to be > 0
-      end
-
-      it 'has a valid time' do
-        expect(solectrus_record.time).to be > 1_700_000_000
-      end
-    end
-
-    context 'when Cloud' do
-      let(:json) { read_json('shelly-cloud') }
-
-      it { is_expected.to be_a(SolectrusRecord) }
-
-      it 'has an automatic id' do
-        expect(solectrus_record.id).to eq(1)
-      end
-
-      it 'has power' do
-        expect(solectrus_record.power).to be > 0
-      end
-
-      it 'has temp' do
-        expect(solectrus_record.temp).to be > 0
-      end
-
-      it 'has a valid time' do
-        expect(solectrus_record.time).to be > 1_700_000_000
-      end
+    def payload(json)
+      described_class.new(json).solectrus_record.to_hash
     end
   end
 
