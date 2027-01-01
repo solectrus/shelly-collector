@@ -80,8 +80,8 @@ class ShellyPull
       true
 
     when :essential
-      # Only queue this record if the power is non-zero or if it just changed to zero
-      record.power? || last_record.nil? || last_record.power?
+      # Skip this record only if the power is still zero
+      !(record.zero_power? && last_record&.zero_power?)
     end
   end
 
@@ -92,7 +92,7 @@ class ShellyPull
 
     when :essential
       # To ensure that a curve always starts at zero, we queue the last record (if it changes from zero)
-      record.power? && last_record && !last_record.power?
+      !record.zero_power? && last_record&.zero_power?
     end
   end
 end

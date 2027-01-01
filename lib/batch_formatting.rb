@@ -1,10 +1,14 @@
 module BatchFormatting
   def format_values(record, widths)
-    time = Time.at(record.time).localtime.strftime('%H:%M:%S')
-    power = record.power.round(1).to_s.rjust(widths[:power])
-    line = "#{time}, Power #{power} W"
-    line += ", Temperature #{record.temp.to_s.rjust(widths[:temp])} °C" if record.temp
-    line
+    [
+      Time.at(record.time).localtime.strftime('%H:%M:%S'),
+      format_field('Power', record.power&.round(1), widths[:power], 'W'),
+      format_field('Temperature', record.temp, widths[:temp], '°C'),
+    ].compact.join(', ')
+  end
+
+  def format_field(label, value, width, unit)
+    "#{label} #{value.to_s.rjust(width)} #{unit}" if value
   end
 
   def max_field_length(records)

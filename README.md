@@ -54,6 +54,8 @@ The Shelly Collector sends the following data to InfluxDB (stored as fields in t
 - `response_duration` (in milliseconds)
 - `temp` (in °C, if available)
 
+For a device that measures only the temperature, for example a Shelly H&T, the collector sends `temp` and `response_duration` but no power fields.
+
 By default, all numeric values are stored as floating-point numbers in InfluxDB. If you need integer values for power measurements instead (e.g., when migrating from Home Assistant), you can set the power data type to integer using the `INFLUX_POWER_DATA_TYPE` environment variable:
 
 ```bash
@@ -96,6 +98,7 @@ Only failed requests count. If at least one device responds, the collector conti
 
 - A device or the Shelly Cloud refuses the password or the auth key.
 - With the Shelly Cloud, a device is offline or sends old data.
+- A device responds without a power value and without a temperature, for example because the collector does not support it. The collector then writes a message to the log and sends no data for this device to InfluxDB.
 
 The collector does not start again by itself. Run the container with a restart policy, for example `restart: unless-stopped` as in `compose.yml`. If the devices are still unreachable after the restart, the collector stops again after 10 minutes.
 

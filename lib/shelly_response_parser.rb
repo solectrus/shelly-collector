@@ -2,6 +2,9 @@ require 'solectrus_record'
 require 'time'
 
 class ShellyResponseParser
+  # Logged by the adapters when there is no record because of missing values
+  NO_DATA_MESSAGE = 'No power or temperature found (unsupported device or profile?)'.freeze
+
   CHANNELS = %w[a b c d].freeze
 
   def initialize(json, invert_power: false)
@@ -13,7 +16,12 @@ class ShellyResponseParser
   end
   attr_reader :status, :invert_power
 
+  # A device without a power value (e.g. a temperature sensor) gets a record
+  # without power, because 0 W would be fabricated data. Returns nil if there
+  # is no temperature either.
   def solectrus_record(id: 1, response_duration: nil, measurement: nil)
+    return unless power || temp
+
     SolectrusRecord.new(
       id:,
       mac:,
@@ -81,8 +89,9 @@ class ShellyResponseParser
       channels_total
   end
 
+  # nil (not 0) if no channel has a power value
   def channels_total
-    channel_powers.values.sum
+    channel_powers.values.sum if channel_powers.any?
   end
 
   def channel_powers

@@ -33,6 +33,7 @@ Keep every section, an empty one included.
 - A Shelly EM, Shelly 3EM or Shelly PM Mini now reports its power through the Shelly Cloud when it is the only device. Before, the collector wrote 0 W. This was not tested with real devices, so feedback is welcome.
 - The total power of a Shelly Pro 3EM or Shelly 3EM Gen3 with the profile `monophase` now includes all three channels. Before, the third channel was missing.
 - The fourth channel of Gen1 devices is now included in the total power and written as `power_d`.
+- For a device without a power value, the collector no longer writes 0 W. If it cannot use the data of a device at all, it writes a message to the log.
 - The collector no longer skips current values of Gen1 devices from the Shelly Cloud as old data.
 
 ## Maintenance

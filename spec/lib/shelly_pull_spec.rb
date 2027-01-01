@@ -100,6 +100,17 @@ describe ShellyPull do
         end.to change(queue, :length).by(1) # Because power just changed to zero
       end
 
+      it 'queues every record without power' do
+        records = [1, 2].map { |id| SolectrusRecord.new(id:, time: id, payload: { temp: 20.5 }) }
+
+        records.each do |record|
+          allow(config.adapter).to receive(:solectrus_records).and_return([record])
+          shelly_pull.next
+        end
+
+        expect(Array.new(queue.length) { queue.pop }).to eq(records)
+      end
+
       it 'does not queue record if power is zero' do
         expect do
           record1 = SolectrusRecord.new(id: 5, time: 5, payload: { power: 0 })

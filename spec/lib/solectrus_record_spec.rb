@@ -27,18 +27,26 @@ describe SolectrusRecord do
     end
   end
 
-  describe '#power?' do
+  describe '#zero_power?' do
     context 'when power is zero' do
-      it 'returns false' do
-        expect(record.power?).to be(false)
+      it 'returns true' do
+        expect(record.zero_power?).to be(true)
       end
     end
 
     context 'when power is non-zero' do
       let(:payload) { super().merge(power: 42) }
 
-      it 'returns true' do
-        expect(record.power?).to be(true)
+      it 'returns false' do
+        expect(record.zero_power?).to be(false)
+      end
+    end
+
+    context 'when power is missing' do
+      let(:payload) { { temp: 25.5 } }
+
+      it 'returns false' do
+        expect(record.zero_power?).to be(false)
       end
     end
   end

@@ -17,7 +17,8 @@ class ShellyLocalAdapter
 
   TIMEOUT = 10
 
-  DeviceError = Data.define(:host, :message, :unauthorized)
+  # responded: the device is reachable, but refuses the password or sends no usable data
+  DeviceError = Data.define(:host, :message, :responded)
 
   def initialize(config:)
     @config = config
@@ -50,11 +51,11 @@ class ShellyLocalAdapter
   end
 
   # Why the last request reached none of the devices, or nil if one device
-  # answered. A device that refuses the password answers as well, because a
-  # restart of the collector cannot fix a wrong password.
+  # answered. A device that refuses the password or sends no usable data answers
+  # as well, because a restart of the collector cannot fix that.
   def unreachable_reason
     errors = @last_errors.to_a
-    return if @last_records.to_a.any? || errors.empty? || errors.any?(&:unauthorized)
+    return if @last_records.to_a.any? || errors.empty? || errors.any?(&:responded)
 
     errors.map { |e| "#{e.host}: #{e.message}" }.join(', ')
   end
@@ -74,9 +75,10 @@ class ShellyLocalAdapter
     response = fetch_response(device_config)
     duration = (response.env[:duration] * 1000).round
     parser = ShellyResponseParser.new(response.body, invert_power: device_config.invert_power)
-    parser.solectrus_record(id:, response_duration: duration, measurement: device_config.measurement)
+    parser.solectrus_record(id:, response_duration: duration, measurement: device_config.measurement) ||
+      DeviceError.new(host: device_config.host, message: ShellyResponseParser::NO_DATA_MESSAGE, responded: true)
   rescue StandardError => e
-    DeviceError.new(host: device_config.host, message: e.to_s, unauthorized: e.is_a?(Faraday::UnauthorizedError))
+    DeviceError.new(host: device_config.host, message: e.to_s, responded: e.is_a?(Faraday::UnauthorizedError))
   end
 
   def fetch_response(device_config)
@@ -178,7 +180,7 @@ class ShellyLocalAdapter
 
   def column_widths(records)
     {
-      power: max_field_length(records) { |r| r.power.round(1).to_s },
+      power: max_field_length(records) { |r| r.power&.round(1)&.to_s },
       temp: max_field_length(records) { |r| r.temp&.to_s },
       duration: max_field_length(records) { |r| r.response_duration.to_s },
     }

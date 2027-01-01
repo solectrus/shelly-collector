@@ -364,6 +364,41 @@ describe ShellyLocalAdapter do
       end
     end
 
+    describe 'temperature sensor' do
+      before do
+        body = { 'temperature:0' => { 'tC' => 12.1 } }.to_json
+        stub_request(:get, %r{http://192.168.1.(10|20)/status}).to_return(status: 404)
+        stub_request(:get, %r{http://192.168.1.(10|20)/rpc/Shelly.GetStatus}).to_return(status: 200, body:)
+      end
+
+      it 'returns and logs the temperature without power' do
+        expect(adapter.solectrus_records.map(&:to_hash)).to all(match(temp: 12.1, response_duration: Integer))
+
+        adapter.log_batch_results(1)
+        expect(logger.success_messages).to all(match(/, Temperature 12.1 °C \(/))
+      end
+    end
+
+    describe 'device without power and temperature' do
+      before do
+        stub_request(:get, 'http://192.168.1.10/status').to_return(status: 200, body: { mac: 'AABBCCDDEEFF' }.to_json)
+        stub_request(:get, 'http://192.168.1.20/status').to_raise(StandardError.new('timeout'))
+      end
+
+      it 'logs an error instead of returning a record with 0 W' do
+        expect(adapter.solectrus_records).to eq([])
+
+        adapter.log_batch_results(1)
+        expect(logger.error_messages).to include(/192.168.1.10.*No power or temperature found/)
+      end
+
+      it 'is not unreachable, because a restart cannot fix it' do
+        adapter.solectrus_records
+
+        expect(adapter.unreachable_reason).to be_nil
+      end
+    end
+
     describe 'total failure handling' do
       before do
         stub_request(:get, 'http://192.168.1.10/status').to_raise(StandardError.new('timeout'))

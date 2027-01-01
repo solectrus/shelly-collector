@@ -113,6 +113,18 @@ describe ShellyCloudAdapter do
         expect(logger.warn_messages).to include(/1234567890 is offline/)
       end
 
+      it 'skips a device without power and temperature' do
+        status_request.to_return(
+          status: 200,
+          body: { isok: true, data: { online: true, device_status: { sys: {} } } }.to_json,
+          headers: { 'Content-Type' => 'application/json' },
+        )
+
+        expect(adapter.solectrus_records).to eq([])
+        expect(logger.warn_messages).to include(/1234567890: No power or temperature found/)
+        expect(adapter.unreachable_reason).to be_nil
+      end
+
       it 'is unreachable on a server error' do
         status_request.to_return(status: 500)
 
@@ -276,6 +288,36 @@ describe ShellyCloudAdapter do
         records = adapter.solectrus_records
         expect(records.map(&:measurement)).to eq(['meter_b'])
         expect(logger.warn_messages).to include('Device device_aaa not found in batch response')
+      end
+    end
+
+    describe 'temperature sensor' do
+      before do
+        batch_response[0]['status'] = { 'temperature:0' => { 'tC' => 12.1 } }
+
+        stub_request(:post, 'https://shelly-42-eu.shelly.cloud/v2/devices/api/get?auth_key=abcsecret')
+          .to_return(status: 200, body: batch_response.to_json, headers: { 'Content-Type' => 'application/json' })
+      end
+
+      it 'returns and logs the temperature without power' do
+        expect(adapter.solectrus_records.first).to have_attributes(temp: 12.1, power: nil)
+
+        adapter.log_batch_results(1)
+        expect(logger.success_messages.first).to match(/device_aaa: [\d:]+, Temperature 12.1 °C\z/)
+      end
+    end
+
+    describe 'device without power and temperature' do
+      before do
+        batch_response[0]['status'] = { 'sys' => { 'mac' => 'AABBCCDDEEFF' } }
+
+        stub_request(:post, 'https://shelly-42-eu.shelly.cloud/v2/devices/api/get?auth_key=abcsecret')
+          .to_return(status: 200, body: batch_response.to_json, headers: { 'Content-Type' => 'application/json' })
+      end
+
+      it 'skips only this device' do
+        expect(adapter.solectrus_records.map(&:measurement)).to eq(['meter_b'])
+        expect(logger.warn_messages).to include(/device_aaa: No power or temperature found/)
       end
     end
 

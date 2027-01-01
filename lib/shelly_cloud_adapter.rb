@@ -127,11 +127,11 @@ class ShellyCloudAdapter
     build_record(device_data['status'].to_json, device_config, id, duration)
   end
 
-  # Returns nil if the data is stale
+  # Returns nil if the device sends no usable data
   def build_record(json, device_config, id, duration)
     parser = ShellyResponseParser.new(json, invert_power: device_config.invert_power)
     record = parser.solectrus_record(id:, response_duration: duration, measurement: device_config.measurement)
-    record if fresh?(record, device_config)
+    record if usable?(record, device_config)
   end
 
   def find_online_device(body, device_config)
@@ -148,6 +148,13 @@ class ShellyCloudAdapter
     end
 
     device_data
+  end
+
+  def usable?(record, device_config)
+    return fresh?(record, device_config) if record
+
+    logger.warn "Device #{device_config.device_id}: #{ShellyResponseParser::NO_DATA_MESSAGE}"
+    false
   end
 
   # Reject records whose data is older than STALE_AFTER. The cloud can report a
@@ -218,7 +225,7 @@ class ShellyCloudAdapter
   def column_widths(records)
     {
       device_id: max_field_length(records) { |r| device_id_for(r) },
-      power: max_field_length(records) { |r| r.power.round(1).to_s },
+      power: max_field_length(records) { |r| r.power&.round(1)&.to_s },
       temp: max_field_length(records) { |r| r.temp&.to_s },
     }
   end

@@ -32,7 +32,8 @@ class SolectrusRecord
     ).compact
   end
 
-  def power?
-    !power.round.zero?
+  # A record without power (e.g. of a temperature sensor) is not a zero power
+  def zero_power?
+    power ? power.round.zero? : false
   end
 end

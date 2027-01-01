@@ -68,6 +68,18 @@ describe ShellyResponseParser do
       expect(payload(json)).to eq(power: 10.0, power_a: 1.0, power_b: 2.0, power_c: 3.0, power_d: 4.0)
     end
 
+    it 'reads only the temperature of a sensor' do
+      json = { 'temperature:0' => { 'tC' => 12.1 }, 'humidity:0' => { 'rh' => 50 } }.to_json
+
+      expect(payload(json)).to eq(temp: 12.1)
+    end
+
+    it 'returns no record without power and temperature' do
+      json = { 'sys' => { 'mac' => 'AABBCCDDEEFF' }, 'switch:0' => { 'output' => true } }.to_json
+
+      expect(described_class.new(json).solectrus_record).to be_nil
+    end
+
     def payload(json)
       described_class.new(json).solectrus_record.to_hash
     end
