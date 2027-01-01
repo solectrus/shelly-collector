@@ -73,7 +73,8 @@ class ShellyResponseParser
   def temp
     (
       status.dig('temperature:0', 'tC') ||
-      status.dig('switch:0', 'temperature', 'tC')
+      status.dig('switch:0', 'temperature', 'tC') ||
+      status.dig('tmp', 'tC') # Gen1
     )&.to_f
   end
 

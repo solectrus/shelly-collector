@@ -24,7 +24,7 @@ describe ShellyResponseParser do
     {
       'shelly-3em' => { power: 41.47, power_a: 33.59, power_b: 5.22, power_c: 2.66 },
       'shelly-em' => { power: 10.08, power_a: 3.63, power_b: 6.45 },
-      'shelly-plug-s-gen1' => { power: 99.28, power_a: 99.28 },
+      'shelly-plug-s-gen1' => { power: 99.28, power_a: 99.28, temp: 31.32 },
       'shelly-plug-s-gen2' => { power: 0.0, power_a: 0.0, temp: 26.0 },
       'shelly-plug-s-gen3' => { power: 0.0, power_a: 0.0, temp: 34.9 },
       'shelly-pm-mini-gen3' => { power: 5.9 },
