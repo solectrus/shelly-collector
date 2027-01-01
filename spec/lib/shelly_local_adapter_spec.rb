@@ -399,6 +399,12 @@ describe ShellyLocalAdapter do
       end
     end
 
+    it 'gives up on a device that is switched off sooner than on a slow one' do
+      options = adapter.send(:connection_for, config.device_configs.first).options
+
+      expect(options).to have_attributes(open_timeout: 3, timeout: 10)
+    end
+
     describe 'total failure handling' do
       before do
         stub_request(:get, 'http://192.168.1.10/status').to_raise(StandardError.new('timeout'))

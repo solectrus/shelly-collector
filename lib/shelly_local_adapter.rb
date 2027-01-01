@@ -15,7 +15,11 @@ class ShellyLocalAdapter
   GEN1_PATH = '/status'.freeze
   GEN2_PATH = '/rpc/Shelly.GetStatus'.freeze
 
-  TIMEOUT = 10
+  # Each poll waits for the slowest device. A device in the local network accepts
+  # a connection within milliseconds, so do not let one that is switched off
+  # delay the others for long.
+  OPEN_TIMEOUT = 3 # seconds
+  TIMEOUT = 10 # seconds
 
   # responded: the device is reachable, but refuses the password or sends no usable data
   DeviceError = Data.define(:host, :message, :responded)
@@ -102,7 +106,7 @@ class ShellyLocalAdapter
     Faraday.new(url:) do |f|
       f.adapter Faraday.default_adapter
       f.options.timeout = TIMEOUT
-      f.options.open_timeout = TIMEOUT
+      f.options.open_timeout = OPEN_TIMEOUT
 
       if device_config.password.present?
         f.request :http_auth,

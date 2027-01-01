@@ -29,6 +29,8 @@ Keep every section, an empty one included.
 
 ## Improvements
 
+- With several local devices, a device that is switched off delays the other devices by 3 seconds at most. Before, it was up to 10 seconds in each interval.
+
 ## Fixes
 
 - A Shelly EM, Shelly 3EM or Shelly PM Mini now reports its power through the Shelly Cloud when it is the only device. Before, the collector wrote 0 W. This was not tested with real devices, so feedback is welcome.
