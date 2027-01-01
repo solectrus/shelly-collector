@@ -5,6 +5,12 @@ services:
       context: .
       dockerfile: Dockerfile
     restart: unless-stopped
+    # Docker does not limit the size of the log by default
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
     depends_on:
       - influxdb
     env_file:
