@@ -52,6 +52,16 @@ describe ShellyResponseParser do
       end
     end
 
+    it 'reads all channels of a 3EM in monophase profile' do
+      json = {
+        'em1:0' => { 'act_power' => 100.0 },
+        'em1:1' => { 'act_power' => 200.0 },
+        'em1:2' => { 'act_power' => 300.0 },
+      }.to_json
+
+      expect(payload(json)).to eq(power: 600.0, power_a: 100.0, power_b: 200.0, power_c: 300.0)
+    end
+
     it 'reads all four channels' do
       json = (0..3).to_h { |i| ["switch:#{i}", { 'apower' => i + 1.0 }] }.to_json
 

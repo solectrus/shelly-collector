@@ -49,7 +49,8 @@ The Shelly Collector sends the following data to InfluxDB (stored as fields in t
 - `power_a` (in W, if available)
 - `power_b` (in W, if available)
 - `power_c` (in W, if available)
-- `power` (in W, stores `power_a + power_b + power_c` if not available)
+- `power_d` (in W, if available)
+- `power` (in W, stores `power_a + power_b + power_c + power_d` if not available)
 - `response_duration` (in milliseconds)
 - `temp` (in °C, if available)
 
@@ -59,7 +60,7 @@ By default, all numeric values are stored as floating-point numbers in InfluxDB.
 INFLUX_POWER_DATA_TYPE=Integer
 ```
 
-This will affect all power-related fields (`power`, `power_a`, `power_b`, `power_c`) while keeping other fields like `temp` and `response_duration` as floats. This is useful when you previously stored power values as integers and want to avoid InfluxDB type conflicts.
+This will affect all power-related fields (`power`, `power_a`, `power_b`, `power_c`, `power_d`) while keeping other fields like `temp` and `response_duration` as floats. This is useful when you previously stored power values as integers and want to avoid InfluxDB type conflicts.
 
 ## Multiple devices
 

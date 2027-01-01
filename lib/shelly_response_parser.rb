@@ -2,6 +2,8 @@ require 'solectrus_record'
 require 'time'
 
 class ShellyResponseParser
+  CHANNELS = %w[a b c d].freeze
+
   def initialize(json, invert_power: false)
     data = JSON.parse(json)
 
@@ -25,14 +27,7 @@ class ShellyResponseParser
   private
 
   def record_hash
-    {
-      temp:,
-      power:,
-      power_a:,
-      power_b:,
-      power_c:,
-      power_d:,
-    }.compact
+    { temp:, power:, **channel_powers }.compact
   end
 
   def mac
@@ -87,39 +82,21 @@ class ShellyResponseParser
   end
 
   def channels_total
-    power_a.to_f + power_b.to_f + power_c.to_f + power_d.to_f
+    channel_powers.values.sum
   end
 
-  def power_a
+  def channel_powers
+    @channel_powers ||=
+      CHANNELS.each_with_index.to_h { |letter, index| [:"power_#{letter}", channel_power(letter, index)] }.compact
+  end
+
+  def channel_power(letter, index)
     (
-      status.dig('emeters', 0, 'power') ||
-      status.dig('meters', 0, 'power') ||
-      status.dig('em:0', 'a_act_power') ||
-      status.dig('em1:0', 'act_power') ||
-      status.dig('switch:0', 'apower')
+      status.dig('emeters', index, 'power') ||
+      status.dig('meters', index, 'power') ||
+      status.dig('em:0', "#{letter}_act_power") ||
+      status.dig("em1:#{index}", 'act_power') ||
+      status.dig("switch:#{index}", 'apower')
     )&.to_f
-  end
-
-  def power_b
-    (
-      status.dig('emeters', 1, 'power') ||
-      status.dig('meters', 1, 'power') ||
-      status.dig('em:0', 'b_act_power') ||
-      status.dig('em1:1', 'act_power') ||
-      status.dig('switch:1', 'apower')
-    )&.to_f
-  end
-
-  def power_c
-    (
-      status.dig('emeters', 2, 'power') ||
-      status.dig('meters', 2, 'power') ||
-      status.dig('em:0', 'c_act_power') ||
-      status.dig('switch:2', 'apower')
-    )&.to_f
-  end
-
-  def power_d
-    status.dig('switch:3', 'apower')&.to_f
   end
 end
