@@ -20,6 +20,7 @@ describe ShellyResponseParser do
   end
 
   describe 'power values' do
+    # The V1 cloud API wraps the same status that the device returns locally
     {
       'shelly-3em' => { power: 41.47, power_a: 33.59, power_b: 5.22, power_c: 2.66 },
       'shelly-em' => { power: 10.08, power_a: 3.63, power_b: 6.45 },
@@ -31,6 +32,12 @@ describe ShellyResponseParser do
     }.each do |cassette, expected|
       it "reads #{cassette} from the device" do
         expect(payload(read_json(cassette))).to eq(expected)
+      end
+
+      it "reads #{cassette} from the V1 cloud API" do
+        json = { 'data' => { 'device_status' => JSON.parse(read_json(cassette)) } }.to_json
+
+        expect(payload(json)).to eq(expected)
       end
     end
 
