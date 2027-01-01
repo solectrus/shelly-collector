@@ -74,9 +74,7 @@ class ShellyCloudAdapter
     return [] if offline_v1?(response, device_config)
 
     duration = (response.env[:duration] * 1000).round
-    parser = ShellyResponseParser.new(response.body, invert_power: device_config.invert_power)
-    record = parser.solectrus_record(id:, response_duration: duration, measurement: device_config.measurement)
-    fresh?(record, device_config) ? [record] : []
+    [build_record(response.body, device_config, id, duration)].compact
   end
 
   # Only skip on an explicit `online: false` - responses without the flag
@@ -126,10 +124,12 @@ class ShellyCloudAdapter
     device_data = find_online_device(body, device_config)
     return unless device_data
 
-    parser = ShellyResponseParser.new(
-      device_data['status'].to_json,
-      invert_power: device_config.invert_power,
-    )
+    build_record(device_data['status'].to_json, device_config, id, duration)
+  end
+
+  # Returns nil if the data is stale
+  def build_record(json, device_config, id, duration)
+    parser = ShellyResponseParser.new(json, invert_power: device_config.invert_power)
     record = parser.solectrus_record(id:, response_duration: duration, measurement: device_config.measurement)
     record if fresh?(record, device_config)
   end
