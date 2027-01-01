@@ -117,4 +117,4 @@ The collector does not start again by itself. Run the container with a restart p
 
 ## License
 
-Copyright (c) 2024-2026 Georg Ledermann, released under the MIT License
+Copyright (c) 2024-2027 Georg Ledermann, released under the MIT License
